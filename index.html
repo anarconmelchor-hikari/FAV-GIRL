@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Favorite Girl ♪</title>
+  <style>
+    :root {
+      --bg:     #060d0a;
+      --green:  #00ff88;
+      --mint:   #a8ffcb;
+      --dim:    #1a4a32;
+      --glow:   #00ff8866;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--green);
+      font-family: 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,136,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+    }
+
+    h1 {
+      font-size: clamp(.9rem, 3vw, 1.3rem);
+      letter-spacing: .4em;
+      text-transform: uppercase;
+      color: var(--mint);
+      text-shadow: 0 0 18px var(--glow);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .subtitle {
+      font-size: .6rem;
+      color: var(--dim);
+      letter-spacing: .25em;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    #stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    /* ── Toggle between video and ASCII art ── */
+    #art {
+      font-size: clamp(.38rem, 1.1vw, .68rem);
+      line-height: 1.28;
+      white-space: pre;
+      text-align: left;
+      color: var(--green);
+      text-shadow: 0 0 6px var(--glow);
+      transition: opacity .35s ease, transform .35s ease, color .4s ease;
+      opacity: 1;
+    }
+
+    #video {
+      width: clamp(220px, 40vw, 420px);
+      border-radius: 6px;
+      display: none; /* hidden until loaded */
+      transition: transform .3s ease, opacity .3s ease;
+    }
+
+    #art-frame {
+      padding: 14px 18px;
+      border: 1px solid #0a2e1c;
+      border-radius: 4px;
+      box-shadow: 0 0 30px #00ff8815, inset 0 0 20px #00ff880a;
+      transition: box-shadow .2s ease;
+    }
+
+    #lyric-label {
+      font-size: clamp(.7rem, 2vw, .95rem);
+      letter-spacing: .18em;
+      color: var(--mint);
+      text-shadow: 0 0 12px var(--glow);
+      min-height: 1.6em;
+      text-align: center;
+      margin-bottom: 18px;
+      transition: opacity .3s ease, color .3s ease;
+    }
+
+    #prog-wrap {
+      width: min(500px, 90vw);
+      margin-bottom: 6px;
+    }
+    #prog-track {
+      width: 100%; height: 3px;
+      background: #0d2b1a;
+      border-radius: 3px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    #prog-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #00c864, #a8ffcb);
+      box-shadow: 0 0 8px var(--glow);
+      transition: width .1s linear;
+    }
+    #time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: .6rem;
+      color: var(--dim);
+      margin-top: 4px;
+      letter-spacing: .1em;
+    }
+
+    #controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    #btn-play {
+      background: transparent;
+      border: 1px solid var(--dim);
+      color: var(--green);
+      font-family: 'Courier New', monospace;
+      font-size: .78rem;
+      letter-spacing: .2em;
+      padding: 9px 26px;
+      cursor: pointer;
+      border-radius: 2px;
+      text-transform: uppercase;
+      transition: border-color .2s, box-shadow .2s, color .2s;
+    }
+    #btn-play:hover {
+      border-color: var(--green);
+      box-shadow: 0 0 12px var(--glow);
+      color: var(--mint);
+    }
+    #btn-play:active { transform: scale(.96); }
+
+    #vol { display: flex; align-items: center; gap: 7px; }
+    #vol span { font-size: .6rem; color: var(--dim); letter-spacing: .1em; }
+    input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      width: 80px; height: 2px;
+      background: var(--dim); border-radius: 2px; outline: none; cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 5px var(--glow);
+    }
+
+    /* Error message */
+    #error-msg {
+      display: none;
+      background: #1a0a0a;
+      border: 1px solid #4a1b1b;
+      color: #ff6666;
+      font-size: .65rem;
+      letter-spacing: .1em;
+      padding: 10px 16px;
+      border-radius: 4px;
+      margin-top: 12px;
+      text-align: center;
+      max-width: 460px;
+      line-height: 1.8;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px) scale(.97); }
+      to   { opacity: 1; transform: translateY(0)  scale(1);    }
+    }
+    .anim-in { animation: fadeUp .4s ease forwards; }
+
+    @keyframes pulse {
+      0%   { transform: scale(1);    }
+      50%  { transform: scale(1.025);}
+      100% { transform: scale(1);    }
+    }
+    .pulse { animation: pulse .22s ease; }
+
+    @keyframes wv {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-5px); }
+    }
+    .wc { display: inline-block; animation: wv .85s ease-in-out infinite; }
+
+    #hint {
+      font-size: .58rem;
+      color: #1a3d28;
+      letter-spacing: .12em;
+      margin-top: 20px;
+      text-align: center;
+      line-height: 1.8;
+    }
+    #hint b { color: #2a6044; }
+  </style>
+</head>
+<body>
+
+<h1>♪ Favorite Girl ♪</h1>
+<p class="subtitle">CHLOE NICOLAS</p>
+
+<div id="stage">
+  <div id="art-frame">
+    <!-- Video shows if file is found, otherwise ASCII art shows -->
+    <video id="video" muted playsinline loop></video>
+    <pre id="art"></pre>
+  </div>
+</div>
+
+<div id="lyric-label">— KISS ME TO PLAY —</div>
+
+<div id="prog-wrap">
+  <div id="prog-track"><div id="prog-fill"></div></div>
+  <div id="time-row">
+    <span id="t-cur">0:00</span>
+    <span id="t-tot">0:00</span>
+  </div>
+</div>
+
+<div id="controls">
+  <button id="btn-play">▶ KISS ME</button>
+  <div id="vol">
+    <span>VOL</span>
+    <input type="range" id="vol-range" min="0" max="1" step="0.02" value="0.85" />
+  </div>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<div id="error-msg"></div>
+
+<div id="hint">©DAVE ANARCON</div>
+
+<script>
+/* ================================================================
+   ① FILE NAMES  ← CHANGE THESE (just the filename, not full path!)
+   Put your mp3 and mp4 in the SAME FOLDER as this HTML file.
+   ================================================================ */
+const AUDIO_FILE = 'Justin Bieber - Favorite Girl (Lyrics) [oHeQtFCeGlU].mp3';   // ← your mp3 filename here
+const VIDEO_FILE = '0c9e0a0e-382f-4eb8-9847-d9a6bb93d34d.mp4';      // ← your mp4 filename here (or set to '' to hide video)
+
+/* ================================================================
+   ② ASCII ART (shown when no video, or as fallback)
+   ================================================================ */
+const FACE_ART =
+`+=.  .-oOOooOO##o-=O#@@@##Oo+=-::....  .:-+oOOOOOOoooo=:.-
+oOo=:  :+OOOooOOOo==++=-:.                  :::--=++oo=::+
+ooooo=:. .=oOOOOOo=:..                               ...:=
+OOOOOOo+:. :+OO+-:....                                   .
+ooOOOOOOOo-.:=-::...
+=+oOOOOOOOO+=-::........                  ..:::.:.
+=--==++++++=-::::.........              ...:-=-:==-:.
+--::.:::-==-----:.............      ....:-===--+++=-:.
++oooOOOO++=-=-=:. .:.::---::............:--=-=oooo+=-:.
+@@@@@@@#o+=+==-  ..:-=++=-::::::...:-===-:::-=+oooo+=:..
+@@@@@@@+++++==  .:-=oOOo=-===--::....:-----===++o+=-:.
+@@@@@@O++=+++:.:--+O##Oo+=o+++=++=-:::--:-=++ooo+-:....
+#####Ooo===+=.-+==oO##Ooooo+++oOOooooo+++ooooOOo-
+####oooo++=+---=++oO##OOoo+ooooOOOOOOOOOoOOOOOOo+-::.
+@@@#oo++=++==+==++o##Oo++++oooOOOOOOOOOooOOOOOOOo++++-
+@@O+o====+=-...:+oO##Oo+=o+oooooOOOOOOo+ooo+ooooooooo-
+#O+o====+=-:.  :-oOO#O++-+=+OOOOOOOOOOOoooo++++=+ooo=.
+oo+--=====-..  :.-OO#O+=:=+=oOOOOOOoOOOOOoooooo+ooo=
+=::-++--=-:.  ....-oOOo+-:=++OOooo+++===---:::--==:
+::-oo=---:.   ....:-=oO+-::+++ooo+++oo++++===---:
+-+Oo----::.   ....::--++-::-o=+ooo+++====++++-.
+=+=--:::..      ..:----=-.:-=+=+oooooooooo+-.
+----:... .       ..---==-...::--=+++++++=-.
+:..               ..:-=--:...... ......
+                     .:::....
+                        .`;
+
+/* ================================================================
+   ③ LYRICS
+   ================================================================ */
+const LYRICS = [
+  { time: 0,   text: 'Ah ah ah ah Ah ah ah ah Ah ah ah oh Ah ah ah ah', wave: true  },
+  { time: 11,  text: 'I always knew you were the best',                  wave: false },
+  { time: 14,  text: 'The coolest girl I know',                          wave: true  },
+  { time: 17,  text: 'So prettier than all the rest',                    wave: false },
+  { time: 19,  text: 'The star of my show',                              wave: true  },
+  { time: 22,  text: 'So many times I wished you be the one for me, I never knew it\'d get like this, girl, what you do to me', wave: false },
+  { time: 33,  text: 'You\'re who I\'m thinking of — Girl, you ain\'t my runner-up — And no matter what you\'re always number one', wave: true },
+  { time: 44,  text: 'My prized possession · One and only · Adore ya · Girl, I want ya · The one I can\'t live without, that\'s you, that\'s you', wave: true },
+  { time: 54,  text: 'You\'re my special little lady · The one that makes me crazy · Of all the girls I\'ve ever known, it\'s you, it\'s you', wave: false },
+  { time: 63,  text: 'It\'s you, it\'s you',                             wave: false },
+  { time: 66,  text: 'My favorite, my favorite, my favorite',            wave: true  },
+  { time: 70,  text: 'My favorite girl, my favorite girl',               wave: true  },
+  { time: 76,  text: 'I LOVE YOU GANDA',                                 wave: true  },
+];
+
+const COLORS = [
+  '#00ff88','#a8ffcb','#6effc8','#00c864',
+  '#c8ffe8','#4dffa0','#00ff88','#a8ffcb',
+];
+
+/* ================================================================
+   SETUP
+   ================================================================ */
+const audio      = document.getElementById('audio');
+const artEl      = document.getElementById('art');
+const artFrame   = document.getElementById('art-frame');
+const lyricLabel = document.getElementById('lyric-label');
+const progFill   = document.getElementById('prog-fill');
+const tCur       = document.getElementById('t-cur');
+const tTot       = document.getElementById('t-tot');
+const btnPlay    = document.getElementById('btn-play');
+const volRange   = document.getElementById('vol-range');
+const video      = document.getElementById('video');
+const errorMsg   = document.getElementById('error-msg');
+
+function showError(msg) {
+  errorMsg.style.display = 'block';
+  errorMsg.innerHTML = msg;
+}
+
+/* ── Load video (optional) ── */
+if (VIDEO_FILE) {
+  video.src = VIDEO_FILE;
+  video.addEventListener('loadeddata', () => {
+    video.style.display = 'block';
+    artEl.style.display = 'none';
+  });
+  video.addEventListener('error', () => {
+    // Video failed — just show ASCII art, no error shown
+    video.style.display = 'none';
+    artEl.style.display = 'block';
+  });
+} else {
+  artEl.style.display = 'block';
+}
+
+/* ── Load audio ── */
+audio.src = AUDIO_FILE;
+audio.volume = parseFloat(volRange.value);
+
+audio.addEventListener('error', () => {
+  showError(
+    '⚠ Could not load audio: <b>' + AUDIO_FILE + '</b><br>' +
+    'Make sure the mp3 is in the <b>same folder</b> as this HTML file.<br>' +
+    'Then open the HTML in Chrome/Firefox (not by double-clicking on some systems).<br>' +
+    'Tip: drag the HTML file into Chrome, or use VS Code Live Server.'
+  );
+});
+
+/* Show face art on load */
+artEl.textContent = FACE_ART;
+
+volRange.addEventListener('input', () => { audio.volume = parseFloat(volRange.value); });
+
+/* ── Play / Pause ── */
+let playing = false;
+
+btnPlay.addEventListener('click', () => {
+  if (playing) {
+    audio.pause();
+    video.pause();
+  } else {
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(err => {
+        showError(
+          '⚠ Browser blocked autoplay. This is normal.<br>' +
+          'Make sure your audio file is named <b>' + AUDIO_FILE + '</b> and is in the same folder.<br>' +
+          'Error: ' + err.message
+        );
+      });
+    }
+    if (VIDEO_FILE) video.play().catch(() => {});
+  }
+});
+
+audio.addEventListener('play',  () => { playing = true;  btnPlay.textContent = '❚❚ PAUSE'; });
+audio.addEventListener('pause', () => { playing = false; btnPlay.textContent = '▶ PLAY';  });
+audio.addEventListener('ended', () => { playing = false; btnPlay.textContent = '▶ PLAY';  });
+audio.addEventListener('loadedmetadata', () => { tTot.textContent = fmt(audio.duration); });
+
+/* ── Seek ── */
+document.getElementById('prog-track').addEventListener('click', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
+});
+
+/* ── Helpers ── */
+function fmt(s) {
+  if (!isFinite(s)) return '0:00';
+  return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+}
+
+function waveText(str) {
+  return [...str].map((ch, i) => {
+    if (ch === ' ') return ' ';
+    const d = (i % 8) * 0.09;
+    return `<span class="wc" style="animation-delay:${d}s">${ch}</span>`;
+  }).join('');
+}
+
+/* ── Lyric sync ── */
+let lastIdx = -1;
+
+function syncLyrics(t) {
+  let idx = -1;
+  for (let i = LYRICS.length - 1; i >= 0; i--) {
+    if (t >= LYRICS[i].time) { idx = i; break; }
+  }
+  if (idx === lastIdx) return;
+  lastIdx = idx;
+
+  const entry = idx >= 0 ? LYRICS[idx] : null;
+  const color = COLORS[Math.max(0, idx) % COLORS.length];
+
+  artEl.style.opacity = '0';
+  artEl.style.transform = 'scale(.97)';
+
+  setTimeout(() => {
+    artEl.textContent = FACE_ART;
+    artEl.style.color      = color;
+    artEl.style.textShadow = `0 0 8px ${color}88`;
+    artFrame.style.boxShadow = `0 0 40px ${color}22, inset 0 0 20px ${color}0a`;
+    artEl.style.opacity   = '1';
+    artEl.style.transform = 'scale(1)';
+
+    artFrame.classList.remove('pulse');
+    void artFrame.offsetWidth;
+    artFrame.classList.add('pulse');
+    artFrame.addEventListener('animationend', () => artFrame.classList.remove('pulse'), { once: true });
+  }, 300);
+
+  lyricLabel.style.opacity = '0';
+  setTimeout(() => {
+    if (entry) {
+      lyricLabel.style.color = color;
+      lyricLabel.innerHTML = entry.wave ? waveText(entry.text) : entry.text;
+    } else {
+      lyricLabel.innerHTML = '— press play —';
+    }
+    lyricLabel.style.opacity = '1';
+  }, 280);
+}
+
+/* ── Main loop ── */
+function loop() {
+  requestAnimationFrame(loop);
+  const t = audio.currentTime;
+  if (audio.duration) {
+    progFill.style.width = (t / audio.duration * 100) + '%';
+  }
+  tCur.textContent = fmt(t);
+  if (playing) syncLyrics(t);
+}
+
+loop();
+</script>
+</body>
+</html>
